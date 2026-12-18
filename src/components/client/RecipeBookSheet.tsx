@@ -5,16 +5,22 @@ import { sumItemMacros, EditableItem } from '../trainer/client-panel/plan-dieta/
 import { ALLERGEN_LABELS, allergenTagConflicts } from '../../lib/allergens'
 import { BottomSheet } from '../shared/BottomSheet'
 import { AllergyNotice } from '../shared/AllergyNotice'
-import { ChefHat, Clock, PlayCircle, Search } from 'lucide-react'
+import { RecipePick, recipeServings } from '../../lib/recipeShopping'
+import { ServingsStepper } from './ServingsStepper'
+import { Check, ChefHat, Clock, PlayCircle, Search, ShoppingCart } from 'lucide-react'
 
 /**
  * El libro de recetas del cliente: las que su nutricionista ha marcado como visibles (aunque no estén en su plan), con
  * buscador y filtro por tipo de comida. Las cifras (kcal) solo salen si el nutricionista no se las oculta.
  */
-export function RecipeBookSheet({ open, onClose, recipes, hideNumbers, allergies = '' }: {
+export function RecipeBookSheet({ open, onClose, recipes, hideNumbers, allergies = '', picks, onServings, onSeeCart }: {
   open: boolean; onClose: () => void; recipes: RecipeRow[]; hideNumbers?: boolean
   /** Lo que el cliente dice que no tolera: se avisa en las recetas que lo llevan. */
   allergies?: string
+  /** Recetas que ya están en la compra, y cómo cambiar sus raciones (0 = quitarla). */
+  picks: RecipePick[]; onServings: (recipeId: string, servings: number) => void
+  /** Cierra el libro y lleva a la lista, que está al final de una página larga. */
+  onSeeCart: () => void
 }) {
   const [query, setQuery] = useState('')
   const [mealType, setMealType] = useState<MealType | null>(null)
@@ -23,9 +29,12 @@ export function RecipeBookSheet({ open, onClose, recipes, hideNumbers, allergies
   const shown = filterRecipes(recipes, { query, mealType })
   const typesPresent = MEAL_TYPES.filter(m => recipes.some(r => r.meal_type === m.id))
   const close = () => { setViewing(null); onClose() }
+  const seeCart = () => { setViewing(null); onSeeCart() }
+  const inCartCount = picks.filter(p => recipes.some(r => r.id === p.recipeId)).length
 
   if (viewing) {
     const items = ((viewing.items as EditableItem[] | null) || []).filter(i => i.foodName)
+    const inCart = picks.find(p => p.recipeId === viewing.id)
     const kcal = Math.round(sumItemMacros((viewing.items as EditableItem[] | null) || []).kcal)
     return (
       <BottomSheet open={open} onClose={close} title={viewing.name}>
@@ -64,6 +73,21 @@ export function RecipeBookSheet({ open, onClose, recipes, hideNumbers, allergies
                   </li>
                 ))}
               </ul>
+              {inCart ? (
+                <div className="mt-3 rounded-xl bg-ok/10 p-3 space-y-2">
+                  <p className="text-sm font-semibold text-ok flex items-center gap-1.5"><Check className="w-4 h-4" /> En tu compra</p>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <ServingsStepper value={inCart.servings} onChange={n => onServings(viewing.id, n)} label={viewing.name} />
+                    <button onClick={() => onServings(viewing.id, 0)} className="text-xs font-bold text-muted hover:text-warn py-2">Quitar</button>
+                  </div>
+                  <button onClick={seeCart} className="text-xs font-bold text-accent py-1">Ver la lista de la compra →</button>
+                </div>
+              ) : (
+                <button onClick={() => onServings(viewing.id, recipeServings(viewing))}
+                  className="mt-3 w-full flex items-center justify-center gap-2 rounded-xl bg-accent text-white text-sm font-bold py-3 hover:opacity-90 transition-opacity">
+                  <ShoppingCart className="w-4 h-4" /> Añadir a la compra
+                </button>
+              )}
             </div>
           )}
           {viewing.steps ? (
@@ -83,6 +107,13 @@ export function RecipeBookSheet({ open, onClose, recipes, hideNumbers, allergies
     <BottomSheet open={open} onClose={close} title="Libro de recetas">
       <div className="space-y-3">
         <AllergyNotice allergies={allergies} audience="client" compact />
+        {inCartCount > 0 && (
+          <button onClick={seeCart} className="w-full flex items-center gap-2 rounded-xl bg-ok/10 text-ok text-sm font-semibold px-3 py-2.5 text-left">
+            <ShoppingCart className="w-4 h-4 flex-shrink-0" />
+            <span className="flex-1">{inCartCount} {inCartCount === 1 ? 'receta' : 'recetas'} en tu compra</span>
+            <span className="text-xs font-bold">Ver lista →</span>
+          </button>
+        )}
         {recipes.length > 4 && (
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
@@ -106,7 +137,9 @@ export function RecipeBookSheet({ open, onClose, recipes, hideNumbers, allergies
               <button key={r.id} onClick={() => setViewing(r)} className="w-full flex items-center gap-3 bg-bg-alt hover:bg-accent/5 rounded-xl p-2.5 text-left transition-colors">
                 {r.photo_url ? <img src={r.photo_url} alt="" className="w-14 h-14 rounded-lg object-cover flex-shrink-0" /> : <div className="w-14 h-14 rounded-lg bg-bg flex-shrink-0 flex items-center justify-center"><ChefHat className="w-5 h-5 text-muted" /></div>}
                 <span className="min-w-0">
-                  <span className="block text-sm font-semibold truncate">{r.name}</span>
+                  <span className="block text-sm font-semibold truncate">
+                    {picks.some(p => p.recipeId === r.id) && <ShoppingCart className="w-3.5 h-3.5 text-ok inline mr-1 -mt-0.5" aria-label="En tu compra" />}{r.name}
+                  </span>
                   <span className="block text-xs text-muted truncate">
                     {[mealTypeLabel(r.meal_type), r.prep_minutes ? `${r.prep_minutes} min` : '', ...(r.diet_types ?? []), ...(r.tags ?? []).map(t => `#${t}`)].filter(Boolean).join(' · ') || 'Receta'}
                   </span>
