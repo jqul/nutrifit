@@ -4,7 +4,10 @@ import { DietMealRow, DietMealItemRow, DietSupplementRow, RecipeRow } from '../.
 import { dietPlanFromRows, foodFromRow } from '../../lib/mappers'
 import { DietPlan, DietMeal, ClientData, Food, DietMealItem } from '../../types'
 import { printDietPlan } from '../../lib/printPlan'
-import { buildShoppingList, groupShoppingItemsByAisle } from '../../lib/shoppingList'
+import { ShoppingItem, buildShoppingList, groupShoppingItemsByAisle } from '../../lib/shoppingList'
+import {
+  EMPTY_RECIPE_SHOPPING, RecipeShopping, loadRecipeShopping, pickedRecipes, recipeShoppingList, saveRecipeShopping, setRecipeServings, toggleRecipeItem,
+} from '../../lib/recipeShopping'
 import { convertQuantity, MacroKey } from '../../lib/foodConversion'
 import { SubstituteItem, suggestSubstitutes, substituteGrams } from '../../lib/exchangeGroups'
 import { detectAllergenConflict } from '../../lib/allergens'
@@ -23,6 +26,7 @@ import { ScannedFoodSheet } from './ScannedFoodSheet'
 import { ExtrasQuickLogSheet } from './ExtrasQuickLogSheet'
 import { BottomSheet } from '../shared/BottomSheet'
 import { RecipeBookSheet } from './RecipeBookSheet'
+import { ServingsStepper } from './ServingsStepper'
 import { dislikeMatch } from '../../lib/foodDislikes'
 import { DayView, readDayView, remainingHeadline, saveDayView } from '../../lib/dayView'
 import { BarcodeScanner } from '../shared/BarcodeScanner'
@@ -32,7 +36,7 @@ import { eatingOutGuideFromRow } from '../../lib/mappers'
 import { DEMO_EATING_OUT_GUIDES } from '../../lib/demo-data'
 import {
   Utensils, ShoppingCart, Check, Download, Repeat, CalendarDays, ChevronDown, ChevronUp, Layers, Flame, Moon,
-  Barcode, MessageCircle, ChefHat, BookOpen, UtensilsCrossed, ListPlus,
+  Barcode, MessageCircle, ChefHat, BookOpen, UtensilsCrossed, ListPlus, Trash2,
 } from 'lucide-react'
 
 const MACRO_LABELS: Record<MacroKey, string> = { kcal: 'kcal', proteinG: 'proteína', carbsG: 'carbohidratos', fatG: 'grasas' }
@@ -87,6 +91,14 @@ export function DietaClienteTab({ client, demoMode, demoPlan, demoRecipes, perso
   // Libro de recetas: las que el nutricionista ha marcado como visibles, estén o no en el plan.
   const [bookRecipes, setBookRecipes] = useState<RecipeRow[]>([])
   const [bookOpen, setBookOpen] = useState(false)
+  // Recetas del libro que el cliente ha puesto en su compra. En la demo no se guarda nada.
+  const [recipeShopping, setRecipeShopping] = useState<RecipeShopping>(EMPTY_RECIPE_SHOPPING)
+  useEffect(() => { setRecipeShopping(demoMode ? EMPTY_RECIPE_SHOPPING : loadRecipeShopping(clientId)) }, [clientId, demoMode])
+  const changeRecipeShopping = (next: RecipeShopping) => {
+    setRecipeShopping(next)
+    if (!demoMode) saveRecipeShopping(clientId, next)
+  }
+  const changeServings = (recipeId: string, servings: number) => changeRecipeShopping(setRecipeServings(recipeShopping, recipeId, servings, bookRecipes))
   // "¿Vas a comer fuera?" — null = eligiendo tipo de restaurante, id = viendo
   // sus pautas. Puramente informativo, no depende del plan ni se guarda.
   const [eatingOutOpen, setEatingOutOpen] = useState(false)
@@ -312,7 +324,13 @@ export function DietaClienteTab({ client, demoMode, demoPlan, demoRecipes, perso
       {bookRecipes.length > 0 && (
         <ToolButton icon={<BookOpen className="w-4 h-4" />} label={`Libro de recetas (${bookRecipes.length})`} onClick={() => setBookOpen(true)} />
       )}
-      <RecipeBookSheet open={bookOpen} onClose={() => setBookOpen(false)} recipes={bookRecipes} hideNumbers={hideNumbers} allergies={client.allergies} />
+      <RecipeBookSheet open={bookOpen} onClose={() => setBookOpen(false)} recipes={bookRecipes} hideNumbers={hideNumbers} allergies={client.allergies}
+        picks={recipeShopping.picks} onServings={changeServings}
+        onSeeCart={() => {
+          setBookOpen(false)
+          // Tras cerrar la hoja: mientras está abierta, el fondo tiene el desplazamiento bloqueado.
+          setTimeout(() => document.getElementById('compra-recetas')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+        }} />
 
       {!hideNumbers && <ExtrasHoyCard logs={logsToday} clientId={clientId} demoMode={demoMode} kcalTarget={plan.kcalTarget} personalMode={personalMode} />}
 
@@ -477,7 +495,23 @@ export function DietaClienteTab({ client, demoMode, demoPlan, demoRecipes, perso
         </div>
       )}
 
-      <ShoppingList meals={resolveChosenMeals(plan.meals.filter(matchesDayType), optionChoices)} foods={foods} checked={checked} onToggle={toggleChecked} hideNumbers={hideNumbers} />
+      <ShoppingList items={buildShoppingList(resolveChosenMeals(plan.meals.filter(matchesDayType), optionChoices))} foods={foods} checked={checked} onToggle={toggleChecked} hideNumbers={hideNumbers}
+        title="Lista de la compra" hint="Generada a partir de tu plan de dieta actual. Márcalos según los vayas comprando." />
+
+      <ShoppingList items={recipeShoppingList(recipeShopping.picks, bookRecipes)} foods={foods} checked={new Set(recipeShopping.checked)} hideNumbers={hideNumbers}
+        onToggle={key => changeRecipeShopping(toggleRecipeItem(recipeShopping, key))}
+        id="compra-recetas" title="Compra de tus recetas" hint="De las recetas que has añadido desde el libro. Va aparte de la lista de tu plan.">
+        <ul className="space-y-2 mb-4 pb-4 border-b border-border/60">
+          {pickedRecipes(recipeShopping.picks, bookRecipes).map(({ recipe, servings }) => (
+            <li key={recipe.id} className="flex items-center gap-2">
+              <span className="text-sm font-semibold flex-1 min-w-0">{recipe.name}</span>
+              <ServingsStepper value={servings} onChange={n => changeServings(recipe.id, n)} label={recipe.name} />
+              <button onClick={() => changeServings(recipe.id, 0)} aria-label={`Quitar ${recipe.name} de la compra`}
+                className="w-9 h-9 flex items-center justify-center rounded-lg text-muted hover:text-warn flex-shrink-0"><Trash2 className="w-4 h-4" /></button>
+            </li>
+          ))}
+        </ul>
+      </ShoppingList>
 
       {viewingRecipe && (
         <BottomSheet open onClose={() => setViewingRecipe(null)} title={viewingRecipe.name}>
@@ -613,8 +647,9 @@ function SubstituteSheet({ open, onClose, item, foods, allergies, dislikes, demo
   )
 }
 
-function ShoppingList({ meals, foods, checked, onToggle, hideNumbers }: { meals: DietMeal[]; foods: Food[]; checked: Set<string>; onToggle: (key: string) => void; hideNumbers?: boolean }) {
-  const items = buildShoppingList(meals)
+function ShoppingList({ items, foods, checked, onToggle, hideNumbers, id, title, hint, children }: {
+  items: ShoppingItem[]; foods: Food[]; checked: Set<string>; onToggle: (key: string) => void; hideNumbers?: boolean; id?: string; title: string; hint: string; children?: React.ReactNode
+}) {
   if (items.length === 0) return null
   const aisles = groupShoppingItemsByAisle(items, foods)
 
@@ -623,21 +658,22 @@ function ShoppingList({ meals, foods, checked, onToggle, hideNumbers }: { meals:
       `${a.icon} ${a.label}`,
       ...a.items.map(i => `- ${i.foodName}${i.totalQty !== null ? ` (${i.totalQty}${i.unit ? ' ' + i.unit : ''})` : ''}`),
     ])
-    return ['🛒 Lista de la compra', '', ...lines].join('\n')
+    return [`🛒 ${title}`, '', ...lines].join('\n')
   }
 
   return (
-    <div className="card p-4">
+    <div id={id} className="card p-4 scroll-mt-20">
       <div className="flex items-center justify-between mb-1">
         <p className="text-xs font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
-          <ShoppingCart className="w-3.5 h-3.5" /> Lista de la compra
+          <ShoppingCart className="w-3.5 h-3.5" /> {title}
         </p>
         <a href={buildWAUrl('', shareText())} target="_blank" rel="noreferrer"
           className="flex items-center gap-1 text-xs font-bold text-ok flex-shrink-0">
           <MessageCircle className="w-3.5 h-3.5" /> Compartir
         </a>
       </div>
-      <p className="text-xs text-muted mb-3">Generada a partir de tu plan de dieta actual. Márcalos según los vayas comprando.</p>
+      <p className="text-xs text-muted mb-3">{hint}</p>
+      {children}
       <div className="space-y-4">
         {aisles.map(aisle => (
           <div key={aisle.label}>

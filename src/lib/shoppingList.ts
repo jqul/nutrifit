@@ -59,6 +59,13 @@ const AISLE_BY_CATEGORY: Record<string, { label: string; icon: string; order: nu
   'Grasa': { label: 'Despensa y cereales', icon: '🌾', order: 3 },
   'Suplemento': { label: 'Suplementos', icon: '💊', order: 4 },
 }
+// Ingredientes corrientes de las recetas que no están en el catálogo con ese nombre: sin esto, media compra caía en «Otros».
+const AISLE_HINTS: [RegExp, string][] = [
+  [/queso|mozzarella|parmesano|feta/, 'Lácteo'],
+  [/macarr|espagueti|fideo|ñoqui|tallar|pasta|cusc|harina|rallado|tortilla de trigo|salsa|mostaza|mayonesa|miel|aceituna|coco|vino|vinagre|especia/, 'Carbohidrato'],
+  [/chorizo|morcilla|panceta|costilla|cordero|ternera|hígado|alita|contramuslo|almeja|bogavante/, 'Proteína'],
+  [/alcachofa|menestra|nabo/, 'Verdura'],
+]
 const OTHER_AISLE = { label: 'Otros', icon: '🛒', order: 5 }
 
 /** Quita paréntesis y puntuación para poder comparar "Boniato asado" con
@@ -84,7 +91,7 @@ function findCategory(itemName: string, foodsByNormalizedName: Map<string, strin
       if (!best || name.length > best.name.length) best = { name, category }
     }
   }
-  return best?.category
+  return best?.category ?? AISLE_HINTS.find(([words]) => words.test(itemName.toLowerCase()))?.[1]
 }
 
 export function groupShoppingItemsByAisle(items: ShoppingItem[], foods: { name: string; category: string }[]): ShoppingAisle[] {

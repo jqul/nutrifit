@@ -28,6 +28,14 @@ describe('groupShoppingItemsByAisle', () => {
     expect(aisles).toEqual([{ label: 'Otros', icon: '🛒', items: [item('Alimento inventado')] }])
   })
 
+  it('recognises common recipe ingredients that are not in the catalog', () => {
+    const aisle = (name: string) => groupShoppingItemsByAisle([item(name)], foods)[0].label
+    expect(aisle('Macarrones (crudos)')).toBe('Despensa y cereales')
+    expect(aisle('Queso feta')).toBe('Lácteos')
+    expect(aisle('Chorizo')).toBe('Carnes y pescados')
+    expect(aisle('Menestra de verduras')).toBe('Frutas y verduras')
+  })
+
   it('matches around parentheses and extra words the trainer typed by hand', () => {
     const catalogWithParens = [{ name: 'Boniato (asado)', category: 'Carbohidrato' }, { name: 'Yogur natural', category: 'Lácteo' }]
     expect(groupShoppingItemsByAisle([item('Boniato asado')], catalogWithParens)[0].label).toBe('Despensa y cereales')
