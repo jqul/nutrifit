@@ -4,6 +4,7 @@ import { UserProfile, ClientData, DietPlan, WeightEntry, CycleEntry, DailyChecki
 import { PlanVersionRow, PlanSnapshot } from './planVersions'
 import { DietTemplateRow, RecipeRow, InvoiceRow, CustomSurveyRow, SurveyResponseRow, BloodMarkerRow, GuideRow, EatingOutGuideRow, DietPlanChangeRow } from './supabase-types'
 import { periodKeyFor } from './surveyPeriod'
+import { normalizeWeekPrefs } from './weekPrefs'
 
 export const DEMO_NUTRICIONISTA_ID = 'demo-nutri-001'
 
@@ -84,6 +85,7 @@ export const DEMO_CLIENTS: ClientData[] = [
     monthlyPrice: 60, goalWeightKg: 78, customMessages: {}, tags: ['Ganancia muscular', 'Deportista'],
     createdAt: Date.now() - 90 * 86400000,
     lastReviewedAt: null,
+    weekPrefs: normalizeWeekPrefs({ cookMode: 'lote', cookDays: [6], appliances: ['horno', 'freidora', 'microondas'], days: ['taper', 'taper', 'rapido', 'taper', 'rapido', 'fuera', 'tiempo'], notes: 'El jueves ceno fuera con amigos.', updatedAt: new Date(Date.now() - 2 * 86400000).toISOString() }),
   },
   {
     id: 'demo-client-003',
