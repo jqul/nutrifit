@@ -15,7 +15,7 @@ Si usas NutriFit porque tu nutricionista te ha dado su enlace, este texto te exp
 Los que tú o tu nutricionista introducís, entre ellos:
 
 - Tus datos de contacto (nombre, correo, teléfono) y de perfil (fecha de nacimiento, sexo, altura).
-- Datos de **salud y hábitos**: peso, medidas, fotos de progreso, analíticas, alergias e intolerancias, medicación, cuestionarios, check-ins diarios (hambre, energía, ánimo, digestión), diario de comidas y, si lo indicas, datos del ciclo menstrual.
+- Datos de **salud y hábitos**: peso, medidas, fotos de progreso, analíticas, alergias e intolerancias, medicación, cuestionarios, check-ins diarios (hambre, energía, ánimo, digestión), diario de comidas, cómo vas a cocinar cada semana (aparatos, tiempo de cada día, si cocinas en lote) y, si lo indicas, datos del ciclo menstrual.
 - Tu plan de dieta, las notas de tu nutricionista y los mensajes y citas relacionadas con tu seguimiento.
 - Datos técnicos mínimos para entrar en la app (por ejemplo, tu sesión).
 

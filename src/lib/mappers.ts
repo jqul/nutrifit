@@ -4,6 +4,7 @@ import {
   ClientProfileRow, PlanPhaseRow, MetricDefinitionRow, BodyMetricRow, AppointmentRow, MealLogRow, AnamnesisRow, InvoiceRow, CustomSurveyRow, SurveyResponseRow, BloodMarkerRow, ClinicalNoteRow,
 } from './supabase-types'
 import type { PlanPhase } from './planPhases'
+import { normalizeWeekPrefs } from './weekPrefs'
 import type { MetricDefinition, MetricValue } from './bodyMetrics'
 import {
   ClientData, DietPlan, DietMeal, DietMealItem, DietSupplement,
@@ -64,6 +65,7 @@ export function clientFromRow(row: ClienteRow): ClientData {
     bajaNote: row.baja_note || '',
     hideNumbers: row.hide_numbers === true,
     foodDislikes: row.food_dislikes ?? '',
+    weekPrefs: normalizeWeekPrefs(row.week_prefs),
   }
 }
 

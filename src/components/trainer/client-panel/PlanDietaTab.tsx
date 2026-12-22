@@ -5,6 +5,7 @@ import { DietMealRow, DietMealItemRow, DietSupplementRow, DietTemplateRow, Recip
 import { foodFromRow } from '../../../lib/mappers'
 import { detectAllergenConflict } from '../../../lib/allergens'
 import { AllergyNotice } from '../../shared/AllergyNotice'
+import { WeekPrefsSummary } from './plan-dieta/WeekPrefsSummary'
 import { dislikeMatch } from '../../../lib/foodDislikes'
 import { detectDrugInteraction } from '../../../lib/drugNutrientInteractions'
 import { DietaryTag, foodMatchesTags } from '../../../lib/dietaryTags'
@@ -718,6 +719,7 @@ export function PlanDietaTab({ client, nutricionistaId, nutricionistaName, nutri
 
       {/* Los iconos de alérgeno de cada comida son orientativos: este aviso, encima del plan (resumen y edición), lo dice a la vista. */}
       <AllergyNotice allergies={client.allergies} audience={personalMode ? 'client' : 'pro'} />
+      <WeekPrefsSummary prefs={client.weekPrefs} personalMode={personalMode} />
 
       <div className="card p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">

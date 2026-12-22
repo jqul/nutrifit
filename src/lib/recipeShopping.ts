@@ -18,10 +18,10 @@ export const recipeServings = (r: Pick<RecipeLike, 'servings'>) => (r.servings &
 const clampServings = (n: number) => Math.min(MAX_SERVINGS, Math.max(1, Math.round(n)))
 
 /** Gramos enteros, o un decimal si es poca cantidad: en el súper nadie compra 133,3333 g. */
-const roundQty = (n: number) => (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10)
+export const roundQty = (n: number) => (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10)
 
 /** Solo se multiplica lo que es un número de verdad: «1/2» o «al gusto» se dejan como los escribió el nutricionista. */
-function scaleQuantity(quantity: string, factor: number): string {
+export function scaleQuantity(quantity: string, factor: number): string {
   const text = quantity.trim()
   if (factor === 1 || !/^\d+([.,]\d+)?$/.test(text)) return text
   return String(parseFloat(text.replace(',', '.')) * factor)

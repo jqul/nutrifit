@@ -1,3 +1,5 @@
+import type { WeekPrefs } from '../lib/weekPrefs'
+
 export type Role = 'trainer' | 'super_admin'
 
 // Tipos de pregunta para preguntas propias (cuestionario de salud y
@@ -71,6 +73,8 @@ export interface ClientData {
   hideNumbers?: boolean
   /** Lo que no le gusta comer, escrito a mano (separado por comas). Lo evitan «Proponer menú» y las sustituciones. */
   foodDislikes?: string
+  /** Cómo va a ser su semana en la cocina (aparatos, tiempo de cada día, cocinar en lote). Lo rellena el cliente. */
+  weekPrefs?: WeekPrefs
 }
 
 export interface DietMealItem {

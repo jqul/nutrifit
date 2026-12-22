@@ -51,6 +51,8 @@ export interface ClienteRow {
   hide_numbers?: boolean
   /** 0069: lo que no le gusta comer (texto libre, separado por comas). */
   food_dislikes?: string
+  /** 0080: cómo va a ser su semana en la cocina (src/lib/weekPrefs.ts). Lo escribe el cliente con set_my_week_prefs. */
+  week_prefs?: unknown
 }
 
 /** Lo que devuelve get_my_client_profile(): la ficha SIN los campos internos del

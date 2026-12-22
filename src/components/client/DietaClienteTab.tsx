@@ -4,10 +4,13 @@ import { DietMealRow, DietMealItemRow, DietSupplementRow, RecipeRow } from '../.
 import { dietPlanFromRows, foodFromRow } from '../../lib/mappers'
 import { DietPlan, DietMeal, ClientData, Food, DietMealItem } from '../../types'
 import { printDietPlan } from '../../lib/printPlan'
-import { ShoppingItem, buildShoppingList, groupShoppingItemsByAisle } from '../../lib/shoppingList'
+import { ShoppingItem, groupShoppingItemsByAisle } from '../../lib/shoppingList'
 import {
   EMPTY_RECIPE_SHOPPING, RecipeShopping, loadRecipeShopping, pickedRecipes, recipeShoppingList, saveRecipeShopping, setRecipeServings, toggleRecipeItem,
 } from '../../lib/recipeShopping'
+import { DEFAULT_WEEK_SHOPPING, MAX_DAYS, MAX_PEOPLE, WeekShoppingOptions, loadWeekShopping, saveWeekShopping, weekShoppingList } from '../../lib/weekShopping'
+import { Stepper } from './Stepper'
+import { WeekPrefsCard } from './WeekPrefsCard'
 import { convertQuantity, MacroKey } from '../../lib/foodConversion'
 import { SubstituteItem, suggestSubstitutes, substituteGrams } from '../../lib/exchangeGroups'
 import { detectAllergenConflict } from '../../lib/allergens'
@@ -41,18 +44,6 @@ import {
 
 const MACRO_LABELS: Record<MacroKey, string> = { kcal: 'kcal', proteinG: 'proteína', carbsG: 'carbohidratos', fatG: 'grasas' }
 const DAY_LABELS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
-
-/** Para la lista de la compra: de cada grupo de opciones se queda solo con
- * la que el cliente ha elegido (o la primera si aún no ha elegido) — no
- * tiene sentido comprar ingredientes de alternativas que no va a cocinar.
- * Las comidas sin optionGroup se mantienen todas, sin cambios. */
-function resolveChosenMeals(meals: DietMeal[], choices: Record<string, string>): DietMeal[] {
-  return groupMealsByOption(meals).map(g => {
-    if (g.length === 1) return g[0]
-    const groupId = g[0].optionGroup as string
-    return g.find(m => m.id === choices[groupId]) || g[0]
-  })
-}
 
 export function DietaClienteTab({ client, demoMode, demoPlan, demoRecipes, personalMode }: {
   client: ClientData; demoMode?: boolean; demoPlan?: DietPlan; demoRecipes?: RecipeRow[]
@@ -97,6 +88,13 @@ export function DietaClienteTab({ client, demoMode, demoPlan, demoRecipes, perso
   const changeRecipeShopping = (next: RecipeShopping) => {
     setRecipeShopping(next)
     if (!demoMode) saveRecipeShopping(clientId, next)
+  }
+  // Para cuántos días y personas es la lista del plan. Se guarda en el dispositivo, como la compra de recetas.
+  const [weekShopping, setWeekShopping] = useState<WeekShoppingOptions>(DEFAULT_WEEK_SHOPPING)
+  useEffect(() => { setWeekShopping(demoMode ? DEFAULT_WEEK_SHOPPING : loadWeekShopping(clientId)) }, [clientId, demoMode])
+  const changeWeekShopping = (next: WeekShoppingOptions) => {
+    setWeekShopping(next)
+    if (!demoMode) saveWeekShopping(clientId, next)
   }
   const changeServings = (recipeId: string, servings: number) => changeRecipeShopping(setRecipeServings(recipeShopping, recipeId, servings, bookRecipes))
   // "¿Vas a comer fuera?" — null = eligiendo tipo de restaurante, id = viendo
@@ -495,8 +493,17 @@ export function DietaClienteTab({ client, demoMode, demoPlan, demoRecipes, perso
         </div>
       )}
 
-      <ShoppingList items={buildShoppingList(resolveChosenMeals(plan.meals.filter(matchesDayType), optionChoices))} foods={foods} checked={checked} onToggle={toggleChecked} hideNumbers={hideNumbers}
-        title="Lista de la compra" hint="Generada a partir de tu plan de dieta actual. Márcalos según los vayas comprando." />
+      <WeekPrefsCard clientId={clientId} demoMode={demoMode} personalMode={personalMode} />
+
+      <ShoppingList items={weekShoppingList(plan.meals, { ...weekShopping, startDay: todayDayOfWeek(), dayType, optionChoices })} foods={foods} checked={checked} onToggle={toggleChecked} hideNumbers={hideNumbers}
+        title="Lista de la compra" hint={`Lo que lleva tu plan ${weekShopping.days === 1 ? 'hoy' : `los próximos ${weekShopping.days} días, empezando hoy`}${weekShopping.people > 1 ? `, para ${weekShopping.people} personas` : ''}. Márcalo según lo vayas comprando.`}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4 pb-4 border-b border-border/60">
+          <Stepper value={weekShopping.days} max={MAX_DAYS} singular="día" plural="días" label="Días de compra"
+            onChange={n => changeWeekShopping({ ...weekShopping, days: n })} />
+          <Stepper value={weekShopping.people} max={MAX_PEOPLE} singular="persona" plural="personas" label="Personas"
+            onChange={n => changeWeekShopping({ ...weekShopping, people: n })} />
+        </div>
+      </ShoppingList>
 
       <ShoppingList items={recipeShoppingList(recipeShopping.picks, bookRecipes)} foods={foods} checked={new Set(recipeShopping.checked)} hideNumbers={hideNumbers}
         onToggle={key => changeRecipeShopping(toggleRecipeItem(recipeShopping, key))}
