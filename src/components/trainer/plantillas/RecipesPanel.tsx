@@ -8,6 +8,7 @@ import { RecipeEditorPanel } from '../../shared/RecipeEditorPanel'
 import { DIET_TYPES, MEAL_TYPES, MealType, allTags, filterRecipes, mealTypeLabel } from '../../../lib/recipeMeta'
 import { ALLERGEN_LABELS } from '../../../lib/allergens'
 import { ImportRecipesModal } from './ImportRecipesModal'
+import { filterByCategories, isCategoryTag, usedCategories } from '../../../lib/recipeCategories'
 import { Trash2, Plus, Copy, BookOpen, Search, Upload } from 'lucide-react'
 
 /** Recetario: recetas propias (editables) y las del sistema (solo copiar). */
@@ -18,6 +19,8 @@ export function RecipesPanel({ nutricionistaId, demoMode, foods }: { nutricionis
   const [mealTypeFilter, setMealTypeFilter] = useState<MealType | null>(null)
   const [tagFilter, setTagFilter] = useState<string | null>(null)
   const [dietFilter, setDietFilter] = useState<string | null>(null)
+  const [categoryFilter, setCategoryFilter] = useState<string[]>([])
+  const toggleCategory = (id: string) => setCategoryFilter(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
 
   const load = useCallback(async () => {
     if (demoMode) { setRecipes(DEMO_RECIPES); return }
@@ -92,16 +95,27 @@ export function RecipesPanel({ nutricionistaId, demoMode, foods }: { nutricionis
               <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar por nombre o etiqueta…" aria-label="Buscar recetas"
                 className="w-full pl-9 pr-3 py-2 bg-bg border border-border rounded-xl text-sm outline-none focus:ring-2 focus:ring-accent/20" />
             </div>
+            {usedCategories(recipes).length > 0 && (
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Categorías">
+                {usedCategories(recipes).map(c => (
+                  <button key={c.id} onClick={() => toggleCategory(c.id)} aria-pressed={categoryFilter.includes(c.id)}
+                    className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${categoryFilter.includes(c.id) ? 'bg-ink text-card' : 'bg-card border border-border text-ink hover:border-accent/50'}`}>{c.label}</button>
+                ))}
+                {categoryFilter.length > 0 && (
+                  <button onClick={() => setCategoryFilter([])} className="px-2 py-1 text-xs text-muted hover:text-ink underline">Quitar</button>
+                )}
+              </div>
+            )}
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar recetas">
               {MEAL_TYPES.map(m => (
                 <button key={m.id} onClick={() => setMealTypeFilter(mealTypeFilter === m.id ? null : m.id)} aria-pressed={mealTypeFilter === m.id}
-                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${mealTypeFilter === m.id ? 'bg-ink text-white' : 'bg-bg-alt text-muted hover:text-ink'}`}>{m.label}</button>
+                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${mealTypeFilter === m.id ? 'bg-ink text-card' : 'bg-bg-alt text-muted hover:text-ink'}`}>{m.label}</button>
               ))}
               {DIET_TYPES.filter(d => recipes.some(r => (r.diet_types ?? []).includes(d))).map(d => (
                 <button key={d} onClick={() => setDietFilter(dietFilter === d ? null : d)} aria-pressed={dietFilter === d}
                   className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${dietFilter === d ? 'bg-ok text-white' : 'bg-ok/10 text-ok hover:bg-ok/20'}`}>{d}</button>
               ))}
-              {allTags(recipes).slice(0, 12).map(tag => (
+              {allTags(recipes).filter(t => !isCategoryTag(t)).slice(0, 12).map(tag => (
                 <button key={tag} onClick={() => setTagFilter(tagFilter === tag ? null : tag)} aria-pressed={tagFilter === tag}
                   className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${tagFilter === tag ? 'bg-accent text-white' : 'bg-accent/10 text-accent hover:bg-accent/20'}`}>#{tag}</button>
               ))}
@@ -110,7 +124,7 @@ export function RecipesPanel({ nutricionistaId, demoMode, foods }: { nutricionis
         )}
 
         {(() => {
-          const shown = filterRecipes(recipes, { query, mealType: mealTypeFilter, tag: tagFilter, dietType: dietFilter })
+          const shown = filterByCategories(filterRecipes(recipes, { query, mealType: mealTypeFilter, tag: tagFilter, dietType: dietFilter }), categoryFilter)
           const systemRecipes = shown.filter(r => r.nutricionista_id === null)
           const ownRecipes = shown.filter(r => r.nutricionista_id !== null)
           if (shown.length === 0 && recipes.length > 0) {
