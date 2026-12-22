@@ -39,6 +39,10 @@ import { NumInput, MacroProgressBar, MicroInput } from './plan-dieta/PlanInputs'
 import { ActionMenu } from './plan-dieta/ActionMenu'
 import { MealSummary } from './plan-dieta/MealSummary'
 import { RecipeGroup } from './plan-dieta/RecipeGroup'
+import { GOAL_LABELS } from '../../../lib/constants'
+import { rankTemplates, readTemplateMeta, templateFitReasons } from '../../../lib/templateMeta'
+import { filterByCategories, usedCategories, weekFitIssues } from '../../../lib/recipeCategories'
+import { isEmptyWeekPrefs } from '../../../lib/weekPrefs'
 import { MetabolicCalculatorPanel } from './plan-dieta/MetabolicCalculatorPanel'
 import { ShoppingListPreview } from './plan-dieta/ShoppingListPreview'
 import { FoodTagFilterPills, FoodTagBadges } from './plan-dieta/FoodTagWidgets'
@@ -95,6 +99,9 @@ export function PlanDietaTab({ client, nutricionistaId, nutricionistaName, nutri
   // Objetivos en modo lectura salvo que se pida editarlos (o el plan aún no tenga objetivo).
   const [editingTargets, setEditingTargets] = useState(false)
   const [recipesOpen, setRecipesOpen] = useState(false)
+  const [recipeCategories, setRecipeCategories] = useState<string[]>([])
+  const [onlyFitting, setOnlyFitting] = useState(false)
+  const hasWeekPrefs = !!client.weekPrefs && !isEmptyWeekPrefs(client.weekPrefs)
   const [templateFormOpen, setTemplateFormOpen] = useState(false)
   // Comidas abiertas para editar. Las que tienen alimentos se ven en modo lectura
   // (MealSummary); una comida vacía —recién creada— se abre sola.
@@ -390,6 +397,7 @@ export function PlanDietaTab({ client, nutricionistaId, nutricionistaName, nutri
     toast('Plan duplicado ✓ — aplícalo desde "Planificación" para ajustar la nueva fase', 'ok')
   }
 
+  const templateClient = { goal: client.goal, kcal: parseFloat(kcalTarget) || null, weekPrefs: client.weekPrefs }
   const applyTemplate = (tpl: DietTemplateRow) => {
     const p = tpl.plan as any
     // Una plantilla que fue válida antes (o para otro cliente) no se da por buena: se evalúa con los datos de HOY de este cliente.
@@ -694,12 +702,18 @@ export function PlanDietaTab({ client, nutricionistaId, nutricionistaName, nutri
       {templates.length > 0 && (
         <div className="card p-4 flex items-center gap-2 flex-wrap">
           <span className="text-xs font-semibold uppercase tracking-wider text-muted">Aplicar plantilla:</span>
-          {templates.map(t => (
-            <button key={t.id} onClick={() => applyTemplate(t)}
-              className="px-3 py-1.5 bg-bg-alt rounded-lg text-xs font-medium hover:bg-accent/10 hover:text-accent transition-colors">
-              {t.name}
-            </button>
-          ))}
+          {rankTemplates(templates, templateClient).map(t => {
+            const reasons = templateFitReasons(t.plan, templateClient)
+            const meta = readTemplateMeta(t.plan)
+            const details = [meta.goal ? GOAL_LABELS[meta.goal] : '', ...meta.dietTypes, ...meta.styles].filter(Boolean).join(' · ')
+            return (
+              <button key={t.id} onClick={() => applyTemplate(t)} title={details || undefined}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-accent/10 hover:text-accent transition-colors text-left ${reasons.length ? 'bg-ok/10 ring-1 ring-ok/30' : 'bg-bg-alt'}`}>
+                {t.name}
+                {reasons.length > 0 && <span className="block text-[11px] font-normal text-ok">Encaja: {reasons.join(', ').toLowerCase()}</span>}
+              </button>
+            )
+          })}
         </div>
       )}
 
@@ -1206,7 +1220,10 @@ export function PlanDietaTab({ client, nutricionistaId, nutricionistaName, nutri
                   e.target.value = ''
                 }} className="max-w-full px-2.5 py-1.5 bg-bg border border-border rounded-lg text-xs outline-none focus:ring-2 focus:ring-accent/20">
                   <option value="" disabled>Insertar receta...</option>
-                  {recipes.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+                  {recipes.map(r => {
+                    const issues = weekFitIssues(r, client.weekPrefs)
+                    return <option key={r.id} value={r.id}>{issues.length ? `⚠ ${r.name} (${issues.join('; ').toLowerCase()})` : r.name}</option>
+                  })}
                 </select>
               )}
               {savingRecipeFor === meal.id ? (
@@ -1272,15 +1289,34 @@ export function PlanDietaTab({ client, nutricionistaId, nutricionistaName, nutri
           )}
 
           {recipes.length > 0 && (() => {
-            const systemRecipes = recipes.filter(r => r.nutricionista_id === null)
-            const ownRecipes = recipes.filter(r => r.nutricionista_id !== null)
+            const cats = usedCategories(recipes)
+            const byCategory = filterByCategories(recipes, recipeCategories)
+            const shownRecipes = onlyFitting ? byCategory.filter(r => weekFitIssues(r, client.weekPrefs).length === 0) : byCategory
+            const systemRecipes = shownRecipes.filter(r => r.nutricionista_id === null)
+            const ownRecipes = shownRecipes.filter(r => r.nutricionista_id !== null)
             return (
               <div className="space-y-3">
+                {(cats.length > 0 || hasWeekPrefs) && (
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Categorías de recetas">
+                    {cats.map(c => (
+                      <button key={c.id} aria-pressed={recipeCategories.includes(c.id)}
+                        onClick={() => setRecipeCategories(prev => prev.includes(c.id) ? prev.filter(x => x !== c.id) : [...prev, c.id])}
+                        className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${recipeCategories.includes(c.id) ? 'bg-ink text-card' : 'bg-card border border-border text-ink hover:border-accent/50'}`}>{c.label}</button>
+                    ))}
+                    {hasWeekPrefs && (
+                      <button aria-pressed={onlyFitting} onClick={() => setOnlyFitting(v => !v)}
+                        className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${onlyFitting ? 'bg-ok text-white' : 'bg-ok/10 text-ok hover:bg-ok/20'}`}>
+                        {personalMode ? 'Solo las que encajan con tu semana' : 'Solo las que encajan con su semana'}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {shownRecipes.length === 0 && <p className="text-xs text-muted">Ninguna receta encaja con ese filtro.</p>}
                 {systemRecipes.length > 0 && (
-                  <RecipeGroup title="Recetas del sistema" recipes={systemRecipes} onCopy={copyRecipe} />
+                  <RecipeGroup title="Recetas del sistema" recipes={systemRecipes} onCopy={copyRecipe} issuesFor={r => weekFitIssues(r, client.weekPrefs)} />
                 )}
                 {ownRecipes.length > 0 && (
-                  <RecipeGroup title="Tus recetas" recipes={ownRecipes} onDelete={deleteRecipe} onSetPhoto={setRecipePhoto}
+                  <RecipeGroup title="Tus recetas" recipes={ownRecipes} onDelete={deleteRecipe} onSetPhoto={setRecipePhoto} issuesFor={r => weekFitIssues(r, client.weekPrefs)}
                     onEdit={setEditingRecipe} nutricionistaId={nutricionistaId} demoMode={!!demoPlan} />
                 )}
                 <div className="flex items-center gap-3 flex-wrap">

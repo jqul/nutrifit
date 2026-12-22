@@ -2,13 +2,15 @@ import { useState } from 'react'
 import { RecipeRow } from '../../../../lib/supabase-types'
 import { RecipePhotoUpload } from '../../../shared/RecipePhotoUpload'
 import { EditableItem, sumItemMacros } from './planModel'
-import { Trash2, Copy, ChefHat, ChevronUp, ChevronDown } from 'lucide-react'
+import { Trash2, Copy, ChefHat, ChevronUp, ChevronDown, AlertTriangle } from 'lucide-react'
 
-export function RecipeGroup({ title, recipes, onDelete, onCopy, onSetPhoto, onEdit, nutricionistaId, demoMode }: {
+export function RecipeGroup({ title, recipes, onDelete, onCopy, onSetPhoto, onEdit, nutricionistaId, demoMode, issuesFor }: {
   title: string; recipes: RecipeRow[]; onDelete?: (id: string) => void; onCopy?: (recipe: RecipeRow) => void
   onSetPhoto?: (recipe: RecipeRow, url: string) => void
   onEdit?: (recipe: RecipeRow) => void
   nutricionistaId?: string; demoMode?: boolean
+  /** Por qué no encaja con la semana del cliente (aparato que no tiene, poco tiempo). */
+  issuesFor?: (recipe: RecipeRow) => string[]
 }) {
   const [stepsOpenFor, setStepsOpenFor] = useState<string | null>(null)
   return (
@@ -19,6 +21,7 @@ export function RecipeGroup({ title, recipes, onDelete, onCopy, onSetPhoto, onEd
       <div className="space-y-1.5">
         {recipes.map(r => {
           const totals = sumItemMacros((r.items as EditableItem[] | null) || [])
+          const issues = issuesFor ? issuesFor(r) : []
           return (
             <div key={r.id} onClick={onEdit ? () => onEdit(r) : undefined}
               className={`bg-bg-alt rounded-xl px-3 py-2 ${onEdit ? 'cursor-pointer hover:bg-accent/5 transition-colors' : ''}`}>
@@ -54,6 +57,9 @@ export function RecipeGroup({ title, recipes, onDelete, onCopy, onSetPhoto, onEd
                   )}
                 </div>
               </div>
+              {issues.length > 0 && (
+                <p className="text-xs text-warn mt-1 flex items-center gap-1"><AlertTriangle className="w-3 h-3 flex-shrink-0" aria-hidden /> {issues.join(' · ')}</p>
+              )}
               {stepsOpenFor === r.id && r.steps && (
                 <div className="mt-2 pt-2 border-t border-border">
                   <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-1">Preparación</p>

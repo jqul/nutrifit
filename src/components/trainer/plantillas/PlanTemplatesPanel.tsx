@@ -5,7 +5,13 @@ import { Food } from '../../../types'
 import { DEMO_DIET_TEMPLATES } from '../../../lib/demo-data'
 import { toast } from '../../shared/Toast'
 import { Button } from '../../shared/Button'
-import { Trash2, Plus, X } from 'lucide-react'
+import { Trash2, Plus, X, Search } from 'lucide-react'
+import { GOAL_LABELS, GOAL_OPTIONS } from '../../../lib/constants'
+import { DIET_TYPES } from '../../../lib/recipeMeta'
+import { EMPTY_TEMPLATE_META, TEMPLATE_STYLES, TemplateMeta, TemplateStyle, filterTemplates, readTemplateMeta } from '../../../lib/templateMeta'
+import { PresetGoal } from '../../../types'
+
+const toggle = <T,>(list: T[], v: T): T[] => list.includes(v) ? list.filter(x => x !== v) : [...list, v]
 
 interface EditableItem {
   id: string; foodName: string; quantity: string; unit: string
@@ -62,13 +68,17 @@ export function PlanTemplatesPanel({ nutricionistaId, demoMode, foods }: { nutri
   const [templateEditor, setTemplateEditor] = useState<{
     mode: 'new' | 'edit'; id?: string; name: string
     kcalTarget: string; proteinG: string; carbsG: string; fatG: string; fiberG: string; advice: string
-    meals: EditableMeal[]; supplements: unknown[]
+    meals: EditableMeal[]; supplements: unknown[]; meta: TemplateMeta
   } | null>(null)
+  const [query, setQuery] = useState('')
+  const [goalFilter, setGoalFilter] = useState<PresetGoal | null>(null)
+  const [styleFilter, setStyleFilter] = useState<TemplateStyle | null>(null)
+  const [dietFilter, setDietFilter] = useState<string | null>(null)
   const [tplSuggestFor, setTplSuggestFor] = useState<string | null>(null)
 
   const openNewTemplate = () => setTemplateEditor({
     mode: 'new', name: '', kcalTarget: '', proteinG: '', carbsG: '', fatG: '', fiberG: '', advice: '',
-    meals: [{ id: newId(), name: 'Desayuno', time: '', kcalTarget: '', items: [] }], supplements: [],
+    meals: [{ id: newId(), name: 'Desayuno', time: '', kcalTarget: '', items: [] }], supplements: [], meta: EMPTY_TEMPLATE_META,
   })
   const openEditTemplate = (t: DietTemplateRow) => {
     const p = (t.plan || {}) as TemplatePlanShape
@@ -81,7 +91,7 @@ export function PlanTemplatesPanel({ nutricionistaId, demoMode, foods }: { nutri
         id: newId(), name: m.name || '', time: m.time || '', kcalTarget: m.kcalTarget != null ? String(m.kcalTarget) : '',
         items: (m.items || []).map(i => ({ ...i, id: i.id || newId() })),
       })),
-      supplements: p.supplements || [],
+      supplements: p.supplements || [], meta: readTemplateMeta(t.plan),
     })
   }
   const closeTemplateEditor = () => setTemplateEditor(null)
@@ -127,7 +137,7 @@ export function PlanTemplatesPanel({ nutricionistaId, demoMode, foods }: { nutri
       carbsG: parseFloat(templateEditor.carbsG) || 0, fatG: parseFloat(templateEditor.fatG) || 0,
       fiberG: parseFloat(templateEditor.fiberG) || 0, advice: templateEditor.advice,
       meals: templateEditor.meals.map(m => ({ name: m.name, time: m.time, kcalTarget: m.kcalTarget, items: m.items })),
-      supplements: templateEditor.supplements,
+      supplements: templateEditor.supplements, meta: templateEditor.meta,
     }
     if (templateEditor.mode === 'new') {
       const { error } = await supabase.from('diet_templates').insert({ nutricionista_id: nutricionistaId, name: templateEditor.name.trim(), plan })
@@ -173,6 +183,34 @@ export function PlanTemplatesPanel({ nutricionistaId, demoMode, foods }: { nutri
             <textarea value={templateEditor.advice} onChange={e => setTemplateEditor({ ...templateEditor, advice: e.target.value })}
               placeholder="Consejo del nutricionista" rows={2}
               className="w-full px-3 py-2 bg-bg border border-border rounded-lg text-xs outline-none resize-none focus:ring-2 focus:ring-accent/20" />
+
+            <div className="space-y-2 bg-bg-alt rounded-xl p-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted">Clasificación <span className="normal-case font-normal tracking-normal">(para encontrarla y proponerla al cliente que encaje)</span></p>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Objetivo">
+                <span className="text-xs text-muted w-16 pt-1">Objetivo</span>
+                {GOAL_OPTIONS.map(g => (
+                  <button key={g} type="button" aria-pressed={templateEditor.meta.goal === g}
+                    onClick={() => setTemplateEditor({ ...templateEditor, meta: { ...templateEditor.meta, goal: templateEditor.meta.goal === g ? null : g } })}
+                    className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${templateEditor.meta.goal === g ? 'bg-ink text-card' : 'bg-bg-alt text-muted hover:text-ink'}`}>{GOAL_LABELS[g]}</button>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tipo de dieta">
+                <span className="text-xs text-muted w-16 pt-1">Dieta</span>
+                {DIET_TYPES.map(d => (
+                  <button key={d} type="button" aria-pressed={templateEditor.meta.dietTypes.includes(d)}
+                    onClick={() => setTemplateEditor({ ...templateEditor, meta: { ...templateEditor.meta, dietTypes: toggle(templateEditor.meta.dietTypes, d) } })}
+                    className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${templateEditor.meta.dietTypes.includes(d) ? 'bg-ink text-card' : 'bg-bg-alt text-muted hover:text-ink'}`}>{d}</button>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Cocina">
+                <span className="text-xs text-muted w-16 pt-1">Cocina</span>
+                {TEMPLATE_STYLES.map(s => (
+                  <button key={s} type="button" aria-pressed={templateEditor.meta.styles.includes(s)}
+                    onClick={() => setTemplateEditor({ ...templateEditor, meta: { ...templateEditor.meta, styles: toggle(templateEditor.meta.styles, s) } })}
+                    className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${templateEditor.meta.styles.includes(s) ? 'bg-ink text-card' : 'bg-bg-alt text-muted hover:text-ink'}`}>{s}</button>
+                ))}
+              </div>
+            </div>
 
             <div className="space-y-2">
               {templateEditor.meals.map(meal => (
@@ -236,9 +274,36 @@ export function PlanTemplatesPanel({ nutricionistaId, demoMode, foods }: { nutri
           </div>
         ) : (
           <div className="space-y-2">
-            {templates.map(t => {
+            {templates.length > 1 && !templateEditor && (
+              <div className="space-y-2 mb-1">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
+                  <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar plantilla…" aria-label="Buscar plantillas"
+                    className="w-full pl-9 pr-3 py-2 bg-bg border border-border rounded-xl text-sm outline-none focus:ring-2 focus:ring-accent/20" />
+                </div>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar plantillas">
+                  {GOAL_OPTIONS.filter(g => templates.some(t => readTemplateMeta(t.plan).goal === g)).map(g => (
+                    <button key={g} onClick={() => setGoalFilter(goalFilter === g ? null : g)} aria-pressed={goalFilter === g}
+                      className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${goalFilter === g ? 'bg-ink text-card' : 'bg-bg-alt text-muted hover:text-ink'}`}>{GOAL_LABELS[g]}</button>
+                  ))}
+                  {DIET_TYPES.filter(d => templates.some(t => readTemplateMeta(t.plan).dietTypes.includes(d))).map(d => (
+                    <button key={d} onClick={() => setDietFilter(dietFilter === d ? null : d)} aria-pressed={dietFilter === d}
+                      className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${dietFilter === d ? 'bg-ok text-white' : 'bg-ok/10 text-ok hover:bg-ok/20'}`}>{d}</button>
+                  ))}
+                  {TEMPLATE_STYLES.filter(s => templates.some(t => readTemplateMeta(t.plan).styles.includes(s))).map(s => (
+                    <button key={s} onClick={() => setStyleFilter(styleFilter === s ? null : s)} aria-pressed={styleFilter === s}
+                      className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${styleFilter === s ? 'bg-accent text-white' : 'bg-accent/10 text-accent hover:bg-accent/20'}`}>{s}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {filterTemplates(templates, { query, goal: goalFilter, dietType: dietFilter, style: styleFilter }).length === 0 && (
+              <div className="card p-6 text-center"><p className="text-muted text-sm">Ninguna plantilla encaja con ese filtro.</p></div>
+            )}
+            {filterTemplates(templates, { query, goal: goalFilter, dietType: dietFilter, style: styleFilter }).map(t => {
               const plan = (t.plan || {}) as TemplatePlanShape
               const meals = plan.meals || []
+              const meta = readTemplateMeta(t.plan)
               return (
                 <div key={t.id} onClick={() => openEditTemplate(t)}
                   className="card p-4 flex items-center justify-between gap-3 cursor-pointer hover:border-accent/50 transition-colors">
@@ -249,6 +314,13 @@ export function PlanTemplatesPanel({ nutricionistaId, demoMode, foods }: { nutri
                       {meals.length} comida{meals.length === 1 ? '' : 's'}
                       {meals.length > 0 && ` (${meals.map(m => m.name).filter(Boolean).join(', ')})`}
                     </p>
+                    {(meta.goal || meta.dietTypes.length > 0 || meta.styles.length > 0) && (
+                      <div className="flex flex-wrap gap-1 mt-1.5 text-xs">
+                        {meta.goal && <span className="px-1.5 py-0.5 rounded-full bg-bg-alt text-ink font-medium">{GOAL_LABELS[meta.goal]}</span>}
+                        {meta.dietTypes.map(d => <span key={d} className="px-1.5 py-0.5 rounded-full bg-ok/10 text-ok">{d}</span>)}
+                        {meta.styles.map(s => <span key={s} className="px-1.5 py-0.5 rounded-full bg-accent/10 text-accent">{s}</span>)}
+                      </div>
+                    )}
                   </div>
                   <button onClick={e => { e.stopPropagation(); deleteTemplate(t.id) }} className="p-2 text-muted hover:text-warn flex-shrink-0" title="Eliminar plantilla">
                     <Trash2 className="w-4 h-4" />

@@ -371,6 +371,7 @@ export const DEMO_DIET_TEMPLATES: DietTemplateRow[] = [
     id: 'demo-tpl-001', nutricionista_id: DEMO_NUTRICIONISTA_ID, name: 'Pérdida de peso 1600 kcal',
     plan: {
       kcalTarget: 1600, proteinG: 130, carbsG: 150, fatG: 45,
+      meta: { goal: 'perder_peso', dietTypes: ['alta en proteína'], styles: ['rápida', 'para táper'] },
       advice: 'Prioriza la proteína en cada comida y bebe al menos 2L de agua al día.',
       meals: [
         { name: 'Desayuno', time: '08:00', kcalTarget: 350, items: [
@@ -393,6 +394,7 @@ export const DEMO_DIET_TEMPLATES: DietTemplateRow[] = [
     id: 'demo-tpl-002', nutricionista_id: DEMO_NUTRICIONISTA_ID, name: 'Volumen 2800 kcal',
     plan: {
       kcalTarget: 2800, proteinG: 180, carbsG: 320, fatG: 80,
+      meta: { goal: 'ganar_masa', dietTypes: ['alta en proteína'], styles: ['cocina en lote', 'para táper'] },
       advice: 'Superávit calórico progresivo. No te saltes la merienda post-entreno.',
       meals: [
         { name: 'Desayuno', time: '07:30', kcalTarget: 600, items: [
@@ -500,7 +502,7 @@ export const DEMO_RECIPES: RecipeRow[] = [
     ],
   },
   {
-    id: 'demo-recipe-system-002', nutricionista_id: null, name: 'Pollo con arroz integral y brócoli', created_at: '', meal_type: 'comida', tags: ['batch cooking'], prep_minutes: 30, servings: 2, allergens: [],
+    id: 'demo-recipe-system-002', nutricionista_id: null, name: 'Pollo con arroz integral y brócoli', created_at: '', meal_type: 'comida', tags: ['batch cooking', 'táper', 'horno'], prep_minutes: 30, servings: 2, allergens: [],
     photo_url: placeholderPhoto('Pollo arroz', '#4a7a3d'), steps: '1. Cuece el arroz integral. 2. Dora el pollo en tacos con un poco de aceite. 3. Añade el brócoli al vapor y mezcla.',
     items: [
       { id: 'pr2-1', foodName: 'Pechuga de pollo', quantity: '150', unit: 'g', kcal: '248', proteinG: '46.5', carbsG: '0', fatG: '5.4', fiberG: '0', sugarG: '0', sodiumMg: '111', saturatedFatG: '1.5', calciumMg: '9', ironMg: '0.6', zincMg: '1.1' },
@@ -544,7 +546,7 @@ export const DEMO_RECIPES: RecipeRow[] = [
     ],
   },
   {
-    id: 'demo-recipe-001', nutricionista_id: DEMO_NUTRICIONISTA_ID, name: 'Bowl de avena con fruta', created_at: '', allergens: ['lactosa'], servings: 1, meal_type: 'desayuno', tags: ['rápida'], prep_minutes: 5, diet_types: ['vegetariana'], in_recipe_book: true, photo_url: null,
+    id: 'demo-recipe-001', nutricionista_id: DEMO_NUTRICIONISTA_ID, name: 'Bowl de avena con fruta', created_at: '', allergens: ['lactosa'], servings: 1, meal_type: 'desayuno', tags: ['rápida', 'batidora'], prep_minutes: 5, diet_types: ['vegetariana'], in_recipe_book: true, photo_url: null,
     steps: '1. Pon la avena en un bol con el yogur natural.\n2. Añade los arándanos por encima.\n3. Termina con un chorrito de miel.',
     items: [
       { id: 'dr1i1', foodName: 'Avena', quantity: '40', unit: 'g', kcal: '150', proteinG: '5', carbsG: '27', fatG: '3' },
